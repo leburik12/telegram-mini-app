@@ -1,0 +1,22 @@
+{
+  "name": "abrsh_fullstack",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start:backend": "node src/backend/index.js",
+    "start:frontend": "node src/mini-app/server.js",
+    "start:bot": "node bot.js",
+    "dev": "concurrently \"npm run start:backend\" \"npm run start:bot\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "axios": "^1.11.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "telegraf": "^4.16.3"
+  }
+}

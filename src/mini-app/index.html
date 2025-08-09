@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <title>Status Board</title>
+  <style>
+    /* Dracula Theme Colors */
+    :root {
+      --background: #282a36;
+      --current-line: #44475a;
+      --foreground: #f8f8f2;
+      --comment: #6272a4;
+      --cyan: #8be9fd;
+      --green: #50fa7b;
+      --orange: #ffb86c;
+      --pink: #ff79c6;
+      --purple: #bd93f9;
+      --red: #ff5555;
+      --yellow: #f1fa8c;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .form-container {
+      background-color: var(--current-line);
+      padding: 2rem;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+    }
+
+    h1 {
+      color: var(--pink);
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: var(--cyan);
+      font-weight: 500;
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      padding: 0.75rem;
+      border: 2px solid var(--comment);
+      border-radius: 6px;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-size: 1rem;
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.75rem;
+      background-color: var(--purple);
+      color: var(--background);
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    button:hover {
+      background-color: var(--pink);
+    }
+
+    button:disabled {
+      background-color: var(--comment);
+      cursor: not-allowed;
+    }
+
+    .feedback {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border-radius: 6px;
+      text-align: center;
+    }
+
+    .feedback.success {
+      background-color: rgba(80, 250, 123, 0.1);
+      color: var(--green);
+    }
+
+    .feedback.error {
+      background-color: rgba(255, 85, 85, 0.1);
+      color: var(--red);
+    }
+
+    .char-counter {
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--comment);
+      margin-top: 0.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="form-container">
+    <h1>Post Your Status</h1>
+    
+    <form id="statusForm">
+      <div class="form-group">
+        <label for="username">Your Name</label>
+        <input type="text" id="username" readonly>
+      </div>
+      
+      <div class="form-group">
+        <label for="status">What's on your mind?</label>
+        <textarea id="status" placeholder="Share your thoughts..." maxlength="200" required></textarea>
+        <div class="char-counter"><span id="charCount">0</span>/200 characters</div>
+      </div>
+      
+      <button type="submit" id="submitBtn">Post Status</button>
+      
+      <div id="feedback" class="feedback" style="display: none;"></div>
+    </form>
+  </div>
+
+<script>
+  
+ // check if the telegram webapp API is available
+  if (window.Telegram && window.Telegram.WebApp) {
+    window.Telegram.WebApp.expand();
+    window.Telegram.WebApp.ready();
+
+    // get user data from telegram
+    const user = window.Telegram.WebApp.initDataUnsafe?.user || {};
+    const userId = user.id || 'guest_' + Math.random().toString(36).substr(2, 8);
+    const userName = user.first_name || 'Telegram User';
+
+    // get the backend URL from the URL search parameters
+    const urlParams = new URLSearchParams(window.location.search);
+    const BACKEND_URL = urlParams.get('backendUrl') || 'http://localhost:3001';
+
+    // DOM elements
+    const form = document.getElementById('statusForm');
+    const usernameInput = document.getElementById('username');
+    const statusInput = document.getElementById('status');
+    const charCount = document.getElementById('charCount');
+    const submitBtn = document.getElementById('submitBtn');
+    const feedback = document.getElementById('feedback');
+
+    // initialize form
+    usernameInput.value = userName;
+    statusInput.focus();
+
+    // character counter
+    statusInput.addEventListener('input', () => {
+      const count = statusInput.value.length;
+      charCount.textContent = count;
+      submitBtn.disabled = count === 0 || count > 200;
+    });
+
+    // form submission
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const statusText = statusInput.value.trim();
+      
+      if (!statusText) {
+        showFeedback('Please enter your status message', 'error');
+        return;
+      }
+      
+      submitBtn.disabled = true;
+      showFeedback('Posting your status...', '');
+      
+      try {
+        const response = await fetch(`${BACKEND_URL}/status`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            userId,
+            name: userName,
+            status: statusText,
+            initData: window.Telegram.WebApp.initData,
+          }),
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+          showFeedback('Status posted successfully! 🎉', 'success');
+          statusInput.value = '';
+          charCount.textContent = '0';
+          
+          if (window.Telegram.WebApp.HapticFeedback) {
+            window.Telegram.WebApp.HapticFeedback.notificationOccurred('success');
+          }
+          
+          setTimeout(() => {
+            feedback.style.display = 'none';
+          }, 3000);
+        } else {
+          throw new Error(result.error || 'Failed to post status');
+        }
+      } catch (error) {
+        console.error('Post error:', error);
+        showFeedback(error.message, 'error');
+        
+        if (window.Telegram.WebApp.HapticFeedback) {
+          window.Telegram.WebApp.HapticFeedback.notificationOccurred('error');
+        }
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+    
+    function showFeedback(message, type) {
+      feedback.textContent = message;
+      feedback.className = type ? `feedback ${type}` : 'feedback';
+      feedback.style.display = 'block';
+    }
+
+    // test backend connection on load
+    (async () => {
+      try {
+        const test = await fetch(`${BACKEND_URL}/health`);
+        if (!test.ok) {
+          showFeedback('Warning: Backend connection unstable 🔌', 'error');
+        }
+      } catch (error) {
+        showFeedback('Error: Cannot connect to server 🛑', 'error');
+      }
+    })();
+
+  } else {
+    // if Mini App is not opened inside Telegram
+    const formContainer = document.querySelector('.form-container');
+    if (formContainer) {
+      formContainer.innerHTML = '<h1>Mini App Not Available</h1><p>Please open this link from a Telegram chat to view the Mini App.</p>';
+    }
+    console.error('window.Telegram.WebApp is not defined. This code should only be run inside a Telegram Mini App.');
+  }
+
+  </script>
+</body>
+</html>
